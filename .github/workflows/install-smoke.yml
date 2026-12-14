@@ -1,0 +1,37 @@
+name: Skill installation smoke test
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      DISABLE_TELEMETRY: '1'
+      DO_NOT_TRACK: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install public skill using official CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/diffproof-consumer"
+          cd "$RUNNER_TEMP/diffproof-consumer"
+          git init -q
+          npx --yes skills@latest add teseong2003-web/diffproof --skill diffproof -a codex -a claude-code -y
+          npx --yes skills@latest list
+          test -f .agents/skills/diffproof/SKILL.md
+          test -f .claude/skills/diffproof/SKILL.md
+          test -f .agents/skills/diffproof/scripts/scan.py
+          test -f .claude/skills/diffproof/scripts/scan.py
+          mkdir -p src
+          printf 'example\n' > src/auth.py
+          python .agents/skills/diffproof/scripts/scan.py --repo . > "$RUNNER_TEMP/diffproof-report.json"
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["verification"]=="not_run"; assert any(f["path"]=="src/auth.py" and "security-sensitive" in f["tags"] for f in r["files"]); print("Installed scanner smoke test passed")' "$RUNNER_TEMP/diffproof-report.json"
+          cmp .agents/skills/diffproof/SKILL.md .claude/skills/diffproof/SKILL.md
