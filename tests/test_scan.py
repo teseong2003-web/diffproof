@@ -24,7 +24,7 @@ class ScanTests(unittest.TestCase):
         self.git('commit', '-qm', 'initial')
 
     def git(self, *args):
-        subprocess.run(['git', '-C', str(self.root), *args], check=True, capture_output=True)
+        return subprocess.run(['git', '-C', str(self.root), *args], check=True, capture_output=True)
 
     def test_clean(self):
         self.assertEqual(scan.inventory(self.root)['changed_files'], 0)
@@ -39,6 +39,19 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(report['changed_files'], 2)
         self.assertIn('security-sensitive', report['files'][0]['tags'])
         self.assertIn('test', report['files'][1]['tags'])
+
+    def test_opposite_edits_visible_despite_empty_head_diff(self):
+        path = self.root / 'auth.py'
+        path.write_text('staged update\n')
+        self.git('add', 'auth.py')
+        path.write_text('old\n')
+
+        self.assertEqual(self.git('diff', 'HEAD', '--', 'auth.py').stdout, b'')
+        self.assertNotEqual(self.git('diff', '--cached', '--', 'auth.py').stdout, b'')
+        self.assertNotEqual(self.git('diff', '--', 'auth.py').stdout, b'')
+        report = scan.inventory(self.root)
+        self.assertEqual([(f['path'], f['status']) for f in report['files']], [('auth.py', 'MM')])
+        self.assertEqual(report['verification'], 'not_run')
 
     def test_rename_keeps_old_risk(self):
         self.git('mv', 'auth.py', 'renamed.py')

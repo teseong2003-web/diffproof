@@ -8,7 +8,7 @@ DiffProof is a portable Agent Skill for evidence-based code change verification.
 
 - Inventory staged, unstaged and untracked files, including renames and deletions.
 - Flag filenames associated with authentication, data migrations, dependencies, CI and configuration.
-- Separate passing, failing, blocked and unexecuted checks.
+- Separate passing, failing, blocked and unexecuted checks, and show which version each check covered.
 - No third-party Python dependencies, API keys, or network access required by the scanner.
 
 ## Install
@@ -44,6 +44,10 @@ python3 skills/diffproof/scripts/scan.py --repo /path/to/project
 ## Example
 
 An edit to `src/auth.py` and `tests/test_auth.py` produces a JSON inventory with security/test tags and suggested checks. The agent must inspect the actual changes and run authorized tests before reporting a pass. The scanner always marks verification as `not_run`.
+
+### When the tested code is not the code being committed
+
+Suppose you stage a change, then make an opposite edit in the working tree. `git diff HEAD` can be empty even though the staged version differs. DiffProof's scanner still reports both changes (`MM`). If the working-tree version passes a test, report that pass for the working tree only. If the staged snapshot wasn't tested, report it as `NOT RUN`, rather than copying the working-tree result.
 
 ## Scope and limitations
 
